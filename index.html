@@ -1,0 +1,272 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Blue Archive EV Dashboard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>html,body{margin:0}
+/* Layout: tablet dashboard (1180x760) scaled into a stage, with a test-task panel beside it. */
+:root{--bg:#EDF1EE;--fg:#14211C;--muted:#4C5E56;--line:#C5D0CA;--card:#FFFFFF;--accent:#C2571A;--forest:#1F3A33;
+--font:'Barlow',system-ui,Arial,sans-serif;--num:'Barlow Condensed','Barlow',Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1613;--fg:#E8EFEB;--muted:#9DB0A6;--line:#2A3A33;--card:#17221D;--accent:#F0A04B;--forest:#8DB8A5;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1613;--fg:#E8EFEB;--muted:#9DB0A6;--line:#2A3A33;--card:#17221D;--accent:#F0A04B;--forest:#8DB8A5;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.4;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:1560px;margin:0 auto}
+h1{font-family:var(--num);font-size:34px;margin:0;letter-spacing:.02em;text-transform:uppercase;text-wrap:balance}
+.sub{color:var(--muted);margin:2px 0 18px;max-width:80ch}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+@media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}}
+.stage{width:100%;position:relative;overflow:hidden;border-radius:10px}
+.tablet{width:1180px;height:760px;transform-origin:0 0;position:absolute;left:0;top:0;border:3px solid var(--tb);border-radius:14px;overflow:hidden;background:var(--tbg);color:var(--tfg);display:grid;grid-template-rows:52px 1fr 92px;font-family:var(--font)}
+/* tablet tokens: day = high contrast for glare, night = dark */
+.tablet[data-mode="day"]{--tbg:#F6F8F6;--tfg:#0B1511;--tmut:#3B4C44;--tcard:#FFFFFF;--tline:#1F3A33;--tacc:#C2571A;--taccfg:#FFFFFF;--tok:#1B6B36;--twarn:#9A5B00;--tbad:#A8322D;--tb:#1F3A33;--tmap:#E3EAE5;--troad:#FFFFFF;--tbar:#1F3A33;--tbarfg:#FFFFFF}
+.tablet[data-mode="night"]{--tbg:#0B1210;--tfg:#F2F7F4;--tmut:#A9BCB2;--tcard:#16221D;--tline:#6E8C7F;--tacc:#F0A04B;--taccfg:#1A0F02;--tok:#6FD08C;--twarn:#F5C25B;--tbad:#FF7B72;--tb:#2A3A33;--tmap:#14201B;--troad:#2B3C34;--tbar:#16221D;--tbarfg:#F2F7F4}
+.status{display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:var(--tbar);color:var(--tbarfg);font-size:20px;font-weight:600}
+.status span{display:flex;gap:8px;align-items:center}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--tok);display:inline-block}
+.dot.warn{background:var(--twarn)}
+.screen{padding:16px 22px;min-height:0;position:relative}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);background:var(--tcard);border-top:3px solid var(--tline)}
+.tab{font:700 28px var(--font);background:transparent;color:var(--tfg);border:0;border-right:2px solid var(--tline);cursor:pointer;min-height:64px}
+.tab:last-child{border-right:0}
+.tab[aria-current="page"]{background:var(--tfg);color:var(--tbg)}
+button{font-family:var(--font)}
+.btn{border:3px solid var(--tline);background:var(--tcard);color:var(--tfg);font:700 26px var(--font);border-radius:10px;cursor:pointer;min-height:72px;min-width:72px;padding:0 16px;transition:transform .06s}
+.btn:active,.pressed{transform:scale(.96);filter:brightness(.92)}
+.btn.acc{background:var(--tacc);color:var(--taccfg);border-color:var(--tacc)}
+.btn.on{background:var(--tok);color:#fff;border-color:var(--tok)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:4px solid #2F6F8F;outline-offset:2px}
+.big{font-family:var(--num);font-weight:700;line-height:.9}
+.lab{font:600 22px var(--font);color:var(--tmut);text-transform:uppercase;letter-spacing:.06em}
+.card{background:var(--tcard);border:3px solid var(--tline);border-radius:12px;padding:14px 18px}
+.row{display:flex;gap:12px;align-items:center}
+.toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--tfg);color:var(--tbg);padding:10px 22px;border-radius:30px;font:700 24px var(--font);z-index:5;pointer-events:none;opacity:0;transition:opacity .15s}
+.toast.show{opacity:1}
+/* drive */
+.drive{display:grid;grid-template-rows:1fr 124px;gap:12px;height:100%}
+.dtop{display:grid;grid-template-columns:400px 1fr;gap:16px;min-height:0}
+.dleft{display:flex;flex-direction:column;gap:10px;min-height:0}
+.map{position:relative;border:3px solid var(--tline);border-radius:12px;background:var(--tmap);overflow:hidden;min-height:0}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.chip{position:absolute;z-index:2}
+.qbar{display:grid;grid-template-columns:1.1fr 1fr .8fr 1fr 1.25fr;gap:10px}
+.step{display:flex;border:3px solid var(--tline);border-radius:10px;background:var(--tcard);overflow:hidden;align-items:stretch}
+.step button{flex:0 0 74px;border:0;background:transparent;color:var(--tfg);font:700 40px var(--font);cursor:pointer}
+.step button:active{background:var(--tline);color:var(--tbg)}
+.step div{flex:1;text-align:center;display:flex;flex-direction:column;justify-content:center}
+.step .v{font:700 40px var(--num);line-height:1}
+.step .l{font-size:16px;color:var(--tmut);font-weight:600;text-transform:uppercase}
+.bar{height:22px;border:3px solid var(--tline);border-radius:8px;overflow:hidden;background:var(--tcard)}
+.bar i{display:block;height:100%;background:var(--tok)}
+/* energy */
+.energy{display:grid;grid-template-columns:420px 1fr;gap:20px;height:100%}
+.charger{display:grid;grid-template-columns:1fr 200px;gap:14px;align-items:center;margin-bottom:12px}
+.st{font-weight:700;font-size:22px}
+.ok{color:var(--tok)}.warn{color:var(--twarn)}
+/* climate */
+.climate{display:grid;grid-template-columns:1fr 440px;gap:20px;height:100%}
+.tempbox{display:grid;grid-template-columns:130px 1fr 130px;gap:12px;align-items:center}
+.tempbox .btn{min-height:110px;font-size:56px}
+.fanbars{display:flex;gap:6px;align-items:flex-end;height:46px}
+.fanbars i{width:26px;background:var(--tline);border-radius:3px}.fanbars i.on{background:var(--tok)}
+/* nav */
+.nav{display:grid;grid-template-columns:300px 1fr 310px;gap:16px;height:100%}
+.col{display:flex;flex-direction:column;gap:12px;min-height:0}
+.results{position:absolute;inset:0;background:var(--tbg);padding:12px;display:flex;flex-direction:column;gap:10px;z-index:3}
+.results .btn{text-align:left;font-size:26px;min-height:78px}
+input.txt{font:600 26px var(--font);border:3px solid var(--tline);border-radius:10px;padding:12px;background:var(--tcard);color:var(--tfg);width:100%}
+.hw{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.hw button{background:var(--card);color:var(--fg);border:2px solid var(--fg);font:700 14px var(--font);border-radius:8px;padding:10px 14px;cursor:pointer;min-height:44px}
+/* side panel */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.panel h2{font:700 22px var(--num);letter-spacing:.05em;text-transform:uppercase;margin:0}
+.seg{display:flex;border:2px solid var(--fg);border-radius:8px;overflow:hidden}
+.seg button{flex:1;background:transparent;color:var(--fg);border:0;font:600 15px var(--font);padding:10px 6px;cursor:pointer;min-height:44px}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.tasks{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.tasks button{width:100%;text-align:left;display:flex;justify-content:space-between;background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:500 15px var(--font);cursor:pointer;min-height:44px}
+.tasks button[aria-pressed="true"]{border:2px solid var(--accent);font-weight:700}
+.tasks .grp{font:700 12px var(--font);letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin-top:6px}
+.counter{font:700 56px var(--num);line-height:1}
+.res{padding:10px 12px;border-radius:8px;border:2px solid var(--line);font-weight:600;min-height:44px}
+.res.pass{border-color:#1B6B36}.res.over{border-color:var(--accent)}
+.go{background:var(--accent);color:#fff;border:0;border-radius:8px;font:700 16px var(--font);padding:12px;cursor:pointer;min-height:48px}
+:root[data-theme="dark"] .go{color:#1A0F02}
+.note{color:var(--muted);font-size:14px}
+</style>
+
+<div class="wrap">
+  <h1>Smart EV Dashboard</h1>
+  <div class="layout">
+    <div>
+      <div class="stage" id="stage"><div class="tablet" id="tablet" data-mode="day"></div></div>
+      <div class="hw" id="hw"><span class="note">Physical controls, driver's side:</span>
+        <button data-hw="demist">DEMIST</button><button data-hw="hazard">HAZARD</button><button data-hw="fanup">FAN +</button><button data-hw="fandn">FAN −</button><button data-hw="vol">VOLUME</button></div>
+    </div>
+    <aside class="panel" aria-label="Prototype controls">
+      <h2>Conditions</h2>
+      <div class="seg" role="group" aria-label="Screen mode"><button data-mode="day" aria-pressed="true">Day / glare</button><button data-mode="night" aria-pressed="false">Night</button></div>
+      <div class="seg" role="group" aria-label="Vehicle state"><button data-drive="1" aria-pressed="true">Driving</button><button data-drive="0" aria-pressed="false">Parked</button></div>
+      <div class="seg" role="group" aria-label="Sound"><button data-snd="1" aria-pressed="true">Tap sound on</button><button data-snd="0" aria-pressed="false">Off</button></div>
+      <h2>Test a task</h2>
+      <ul class="tasks" id="tasks"></ul>
+      <button class="go" id="go">Start task</button>
+      <div><div class="note">Steps taken</div><div class="counter"><span id="cnt">0</span><span class="note"> / target <span id="tgt">–</span></span></div></div>
+      <div class="res" id="res">Choose a task, then press Start task.</div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const TASKS=[
+ {id:'charger',g:'Energy & Charging',l:'Go to nearest charger',t:3},
+ {id:'cost',g:'',l:'Check charging cost',t:1},
+ {id:'charge',g:'',l:'Start charging',t:2},
+ {id:'demist',g:'Climate Control',l:'Demist the windscreen',t:1},
+ {id:'cool',g:'',l:'Cool the cabin fast',t:1},
+ {id:'pass',g:'',l:'Set passenger temperature',t:2},
+ {id:'home',g:'Navigation & Range',l:'Go home',t:2},
+ {id:'saved',g:'',l:'Go to a saved place',t:3},
+ {id:'search',g:'',l:'Search a new place',t:4}
+];
+const CH=[{n:'Kuching Sentral',d:48,av:'Available 2 of 4',c:'1.50',ok:1,ts:'Updated 14:20'},
+{n:'Serian Plaza',d:71,av:'Available 1 of 2',c:'1.40',ok:1,ts:'Updated 14:18'},
+{n:'Sri Aman Stop',d:126,av:'Status unknown',c:'1.60',ok:0,ts:'Last seen 11:05'}];
+const S={tab:'drive',batt:64,tp:{d:24,p:22},fan:3,ac:true,demist:false,cool:false,charging:false,drive:true,mode:'day',snd:true,
+ nav:{mode:'idle',dest:null,dist:0,kind:null,heard:''},task:null,steps:0,done:false,msg:'',toast:''};
+const $=s=>document.querySelector(s);
+const range=()=>Math.round(S.batt*4.875);
+let ctx;function beep(){if(!S.snd)return;try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;g.gain.value=.05;o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.06)}catch(e){}}
+let tt;function toast(m){S.toast=m;clearTimeout(tt);tt=setTimeout(()=>{S.toast='';const t=$('.toast');if(t)t.classList.remove('show')},1800)}
+
+function finish(id){
+  if(!S.task||S.done||S.task.id!==id)return;
+  S.done=true;const t=S.task.t,n=S.steps;
+  S.msg=n<=t?`Done in ${n} step${n>1?'s':''}. Target ${t}. Within target.`:`Done in ${n} steps. Target ${t}. ${n-t} over.`;
+  S.over=n>t;
+}
+function step(){if(S.task&&!S.done)S.steps++}
+function preview(dest,dist,kind){S.nav={mode:'preview',dest,dist,kind,heard:S.nav.heard};S.tab='nav'}
+
+function act(a,x,y){
+  beep();step();
+  switch(a){
+   case 'tab':S.tab=x;if(x==='energy')finish('cost');break;
+   case 'home':preview('Home, Kuching',170,'home');break;
+   case 'place':preview(x,x==='Work'?24:118,'saved');break;
+   case 'navch':preview(CH[x].n+' charger',CH[x].d,'charger');break;
+   case 'mic':S.nav={mode:'results',dest:null,dist:0,kind:'search',heard:'Navigate to Kuching Airport'};break;
+   case 'typed':S.nav={mode:'results',dest:null,dist:0,kind:'search',heard:'Kuching Airport'};break;
+   case 'pick':preview(['Kuching Airport','Kuching Waterfront','Spring Mall'][x],[12,6,9][x],'search');break;
+   case 'start':S.nav.mode='active';finish(S.nav.kind==='charger'?'charger':S.nav.kind==='home'?'home':S.nav.kind==='saved'?'saved':'search');toast('Route started');break;
+   case 'cancel':S.nav={mode:'idle',dest:null,dist:0,kind:null,heard:''};break;
+   case 'charge':S.charging=!S.charging;toast(S.charging?'Charging started':'Charging stopped');if(S.charging)finish('charge');break;
+   case 'demist':S.demist=!S.demist;toast(S.demist?'Demist on':'Demist off');if(S.demist)finish('demist');break;
+   case 'cool':S.cool=!S.cool;if(S.cool)S.ac=true;toast(S.cool?'Cooling down fast':'Cool down off');if(S.cool)finish('cool');break;
+   case 'ac':S.ac=!S.ac;toast(S.ac?'AC on':'AC off');break;
+   case 'temp':S.tp[x]=Math.max(16,Math.min(30,S.tp[x]+y));if(x==='p')finish('pass');break;
+   case 'fan':S.fan=Math.max(0,Math.min(5,S.fan+x));break;
+   case 'hazard':toast('Hazard lights');break;
+   case 'vol':toast('Volume');break;
+  }
+  render();
+}
+
+const mapSVG=(route)=>`<svg viewBox="0 0 600 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<rect width="600" height="420" fill="var(--tmap)"/>
+<path d="M-10 300 C120 260 200 330 330 280 S520 200 620 230" stroke="var(--troad)" stroke-width="22" fill="none"/>
+<path d="M120 -10 C140 100 230 160 250 260 S300 400 330 430" stroke="var(--troad)" stroke-width="16" fill="none"/>
+<path d="M-10 120 C100 130 220 90 360 140 S540 120 620 90" stroke="var(--troad)" stroke-width="12" fill="none"/>
+<path d="M430 -10 C420 90 470 170 450 260 S480 380 500 430" stroke="var(--troad)" stroke-width="10" fill="none"/>
+<path d="M-10 380 C140 350 260 400 420 360 S560 330 620 350" stroke="var(--tline)" stroke-width="3" stroke-dasharray="2 10" fill="none" opacity=".5"/>
+${route?`<path d="M300 300 C340 270 420 230 450 180 S520 110 560 70" stroke="var(--tacc)" stroke-width="9" fill="none" stroke-linecap="round"/><circle cx="560" cy="70" r="13" fill="var(--tfg)"/>`:''}
+<g transform="translate(300 300)"><circle r="18" fill="#2F6F8F" stroke="#fff" stroke-width="4"/><path d="M0 -9 L7 8 L0 4 L-7 8Z" fill="#fff"/></g></svg>`;
+
+function drive(){
+ const r=range(),nx=CH[0].d,reach=nx<r;
+ return `<div class="drive"><div class="dtop">
+ <div class="dleft">
+  <div class="lab">Range</div>
+  <div class="big" style="font-size:176px">${r}<span style="font-size:60px"> km</span></div>
+  <div class="row"><div class="lab" style="min-width:140px">Battery ${S.batt}%</div><div class="bar" style="flex:1"><i style="width:${S.batt}%"></i></div></div>
+  <div class="card"><div class="lab">Next charger</div><div class="row" style="justify-content:space-between"><span class="big" style="font-size:48px">${nx} km</span><span class="st ${reach?'ok':'warn'}">${reach?'You can reach it':'Out of range'}</span></div></div>
+  <div class="row" style="justify-content:space-between"><span class="big" style="font-size:64px">${S.drive?82:0}<span style="font-size:26px"> km/h</span></span><span class="st">${S.ac?`AC −6 km`:'AC off'}</span></div>
+ </div>
+ <div class="map">${mapSVG(S.nav.mode==='active')}
+  <button class="btn chip" data-a="home" style="left:16px;top:16px">Home</button>
+ </div></div>${qbar()}</div>`}
+function qbar(){return `<div class="qbar">
+ <div class="step"><button data-a="temp" data-x="d" data-y="-1" aria-label="Lower driver temperature">−</button><div><span class="v">${S.tp.d}°</span><span class="l">Temp</span></div><button data-a="temp" data-x="d" data-y="1" aria-label="Raise driver temperature">+</button></div>
+ <div class="step"><button data-a="fan" data-x="-1" aria-label="Fan down">−</button><div><span class="v">${S.fan}</span><span class="l">Fan</span></div><button data-a="fan" data-x="1" aria-label="Fan up">+</button></div>
+ <button class="btn ${S.ac?'on':''}" data-a="ac" style="min-height:100%;font-size:24px">AC${S.ac?'<br><small style="font-size:16px">−6 km</small>':''}</button>
+ <button class="btn ${S.cool?'on':''}" data-a="cool" style="min-height:100%">Cool down</button>
+ <button class="btn acc ${S.demist?'pressed':''}" data-a="demist" style="min-height:100%;font-size:38px;${S.demist?'background:var(--tok);border-color:var(--tok);color:#fff':''}">DEMIST</button></div>`}
+
+function energy(){
+ const r=range(),C=2*Math.PI*88,off=C*(1-S.batt/100);
+ return `<div class="energy"><div class="col">
+  <div class="lab">Energy &amp; Charging</div>
+  <div style="position:relative;width:240px;height:240px;align-self:center"><svg viewBox="0 0 200 200" width="240" height="240" role="img" aria-label="Battery ${S.batt} percent"><circle cx="100" cy="100" r="88" fill="none" stroke="var(--tline)" stroke-opacity=".25" stroke-width="16"/><circle cx="100" cy="100" r="88" fill="none" stroke="var(--tok)" stroke-width="16" stroke-dasharray="${C}" stroke-dashoffset="${off}" transform="rotate(-90 100 100)" stroke-linecap="round"/></svg>
+   <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span class="big" style="font-size:80px">${S.batt}%</span><span class="lab">Battery</span></div></div>
+  <div class="row" style="justify-content:space-between"><span class="big" style="font-size:84px">${r}<span style="font-size:32px"> km</span></span><span class="lab">Range left</span></div>
+  <div class="st ${S.ac?'warn':''}">${S.ac?'AC is costing 6 km':'AC is off'}</div>
+  <button class="btn ${S.charging?'on':'acc'}" data-a="charge" style="min-height:96px;font-size:32px">${S.charging?'Charging… tap to stop':'Start charging'}</button>
+ </div><div>
+  <div class="lab" style="margin-bottom:10px">Nearest chargers</div>
+  ${CH.map((c,i)=>`<div class="card charger"><div><div class="big" style="font-size:40px;line-height:1.05">${c.n}</div>
+   <div class="st">${c.d} km &nbsp;|&nbsp; <span class="${c.ok?'ok':'warn'}">${c.av}</span></div>
+   <div style="font-size:22px;font-weight:600">RM ${c.c}/kWh <span class="note" style="font-size:18px">&nbsp;${c.ts}</span></div></div>
+   <button class="btn ${i===0?'acc':''}" data-a="navch" data-x="${i}" style="min-height:96px;font-size:30px">Navigate</button></div>`).join('')}
+ </div></div>`}
+
+function climate(){
+ const bars=[1,2,3,4,5].map(i=>`<i class="${i<=S.fan?'on':''}" style="height:${12+i*7}px"></i>`).join('');
+ const tb=(w,l)=>`<div class="card"><div class="lab">${l}</div><div class="tempbox"><button class="btn" data-a="temp" data-x="${w}" data-y="-1" aria-label="${l} cooler">−</button><div class="big" style="font-size:150px;text-align:center">${S.tp[w]}°</div><button class="btn" data-a="temp" data-x="${w}" data-y="1" aria-label="${l} warmer">+</button></div></div>`;
+ return `<div class="climate"><div class="col">${tb('d','Driver')}${tb('p','Passenger')}</div>
+ <div class="col"><button class="btn acc" data-a="demist" style="min-height:150px;font-size:48px;${S.demist?'background:var(--tok);border-color:var(--tok);color:#fff':''}">DEMIST${S.demist?' · ON':''}</button>
+  <div class="card"><div class="row" style="justify-content:space-between"><div><div class="lab">Fan</div><div class="big" style="font-size:56px">${S.fan}</div></div><div class="fanbars">${bars}</div></div>
+   <div class="row" style="margin-top:10px"><button class="btn" data-a="fan" data-x="-1" style="flex:1" aria-label="Fan down">−</button><button class="btn" data-a="fan" data-x="1" style="flex:1" aria-label="Fan up">+</button></div></div>
+  <div class="card row" style="justify-content:space-between"><div><div class="lab">AC ${S.ac?'on':'off'}</div><div class="st warn">${S.ac?'AC costs 6 km':'No range cost'}</div></div><button class="btn ${S.ac?'on':''}" data-a="ac" style="min-width:130px">${S.ac?'ON':'OFF'}</button></div>
+  <button class="btn ${S.cool?'on':''}" data-a="cool" style="min-height:104px;font-size:34px">${S.cool?'COOLING · ON':'COOL DOWN FAST'}</button></div></div>`}
+
+function navscr(){
+ const n=S.nav,r=range(),arr=Math.max(0,r-n.dist),route=n.mode==='preview'||n.mode==='active';
+ const left=`<div class="col"><button class="btn acc" data-a="mic" style="min-height:104px;font-size:32px">Tap to speak</button>
+  ${S.drive?`<div class="card note" style="font-size:17px">Say “Navigate to…”. Typing is locked while driving.</div>`:`<form id="tf" class="col" style="gap:8px"><label class="lab" for="q">Type a place</label><input class="txt" id="q" value="Kuching Airport"><button class="btn" type="submit">Search</button></form>`}
+  <button class="btn" data-a="home" style="min-height:80px">Home</button><button class="btn" data-a="place" data-x="Work" style="min-height:80px">Work</button><button class="btn" data-a="place" data-x="Sibu Bazaar" style="min-height:80px">Recent: Sibu Bazaar</button></div>`;
+ const mid=`<div class="map">${mapSVG(route)}${n.mode==='results'?`<div class="results"><div class="lab">Heard: “${n.heard}”</div>${['Kuching Airport · 12 km','Kuching Waterfront · 6 km','Spring Mall · 9 km'].map((t,i)=>`<button class="btn" data-a="pick" data-x="${i}">${t}</button>`).join('')}</div>`:''}
+  ${route?`<div class="chip card" style="left:14px;top:14px;font:700 26px var(--font)">To ${n.dest} · ${n.dist} km</div>`:''}</div>`;
+ const right=`<div class="col">${route?`<div class="card"><div class="lab">Arrive with</div><div class="big" style="font-size:84px">${arr}<span style="font-size:30px"> km</span></div><div class="st ok">range left</div></div>
+  <div class="card"><div class="lab">Next charger</div><div class="big" style="font-size:48px">${CH[0].d} km</div><div class="st ok">on route, OK</div></div>`:`<div class="card"><div class="lab">Range</div><div class="big" style="font-size:84px">${r}<span style="font-size:30px"> km</span></div><div class="st">Choose a place</div></div>`}
+  ${n.mode==='preview'?`<button class="btn acc" data-a="start" style="flex:1;min-height:130px;font-size:44px">START</button>`:n.mode==='active'?`<div class="card st ok" style="font-size:26px">Navigating</div><button class="btn" data-a="cancel" style="min-height:90px">End route</button>`:''}</div>`;
+ return `<div class="nav">${left}${mid}${right}</div>`}
+
+function render(){
+ const T=$('#tablet');T.dataset.mode=S.mode;
+ const scr={drive,energy,climate,nav:navscr}[S.tab]();
+ const d=new Date(),t='14:32';
+ T.innerHTML=`<div class="status"><span><i class="dot"></i> Offline maps ready</span><span>${t} · Pan Borneo, Sarawak</span><span><i class="dot warn"></i> Charger data ${S.tab==='energy'?'updated 14:20':'14:20'}</span></div>
+ <div class="screen">${scr}<div class="toast ${S.toast?'show':''}" role="status">${S.toast}</div></div>
+ <nav class="tabs" aria-label="Main">${[['drive','Drive'],['energy','Energy'],['climate','Climate'],['nav','Navigation']].map(([k,l])=>`<button class="tab" data-a="tab" data-x="${k}" ${S.tab===k?'aria-current="page"':''}>${l}</button>`).join('')}</nav>`;
+ $('#cnt').textContent=S.steps;
+ $('#tgt').textContent=S.task?S.task.t:'–';
+ const res=$('#res');res.className='res'+(S.done?(S.over?' over':' pass'):'');
+ res.textContent=S.task?(S.done?S.msg:`Task: ${S.task.l}. Go.`):'Choose a task, then press Start task.';
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('#tablet [data-a]');
+ if(b){const a=b.dataset.a,x=b.dataset.x,y=b.dataset.y;act(a,x,y?+y:undefined);return}
+});
+document.addEventListener('submit',e=>{if(e.target.id==='tf'){e.preventDefault();act('typed')}});
+/* side panel */
+let sel='charger';
+function drawTasks(){$('#tasks').innerHTML=TASKS.map(t=>`${t.g?`<li class="grp">${t.g}</li>`:''}<li><button data-task="${t.id}" aria-pressed="${sel===t.id}"><span>${t.l}</span><span>${t.t}</span></button></li>`).join('')}
+$('#tasks').addEventListener('click',e=>{const b=e.target.closest('[data-task]');if(b){sel=b.dataset.task;drawTasks()}});
+$('#go').onclick=()=>{S.task=TASKS.find(t=>t.id===sel);S.steps=0;S.done=false;S.over=false;S.tab='drive';S.nav={mode:'idle',dest:null,dist:0,kind:null,heard:''};S.demist=false;S.cool=false;S.charging=false;S.tp.p=22;render()};
+document.querySelectorAll('.seg [data-mode]').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;document.querySelectorAll('.seg [data-mode]').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+document.querySelectorAll('[data-drive]').forEach(b=>b.onclick=()=>{S.drive=b.dataset.drive==='1';document.querySelectorAll('[data-drive]').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+document.querySelectorAll('[data-snd]').forEach(b=>b.onclick=()=>{S.snd=b.dataset.snd==='1';document.querySelectorAll('[data-snd]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('#hw').addEventListener('click',e=>{const b=e.target.closest('[data-hw]');if(!b)return;const k=b.dataset.hw;if(k==='demist')act('demist');else if(k==='hazard')act('hazard');else if(k==='fanup')act('fan',1);else if(k==='fandn')act('fan',-1);else act('vol')});
+setInterval(()=>{if(S.charging&&S.batt<100){S.batt++;if(S.tab==='energy'||S.tab==='drive'||S.tab==='nav'){if(document.activeElement.tagName!=="INPUT")render()}}},1500);
+function fit(){const st=$('#stage'),w=st.clientWidth,k=Math.min(1,w/1180);$('#tablet').style.transform=`scale(${k})`;st.style.height=(760*k)+'px'}
+addEventListener('resize',fit);drawTasks();render();fit();
+</script>
